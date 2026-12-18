@@ -44,3 +44,8 @@ yarn-error.log*
 .vscode/
 *.swp
 *.swo
+
+# Secrets and local caches
+.env
+backend/.env
+backend/.cache/

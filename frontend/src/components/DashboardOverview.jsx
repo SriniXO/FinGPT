@@ -5,8 +5,6 @@ import {
   BrainCircuit, 
   ShieldAlert, 
   TrendingUp, 
-  ArrowUpRight, 
-  ArrowDownRight,
   Sparkles,
   Layers,
   ChevronRight,
@@ -30,19 +28,13 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
 
   const { stats, recent_documents, recent_risk_assessments } = overviewData;
 
-  const stockTickers = [
-    { ticker: 'AAPL', name: 'Apple Inc.', price: '$242.80', change: '+1.45%', positive: true, rating: 'AA' },
-    { ticker: 'TSLA', name: 'Tesla Inc.', price: '$278.50', change: '+3.12%', positive: true, rating: 'AAA' },
-    { ticker: 'NVDA', name: 'NVIDIA Corp', price: '$138.60', change: '+4.85%', positive: true, rating: 'AAA' },
-    { ticker: 'ATCH', name: 'AuraTech Solutions', price: '$14.20', change: '-18.40%', positive: false, rating: 'BBB (Red Flag)' },
-  ];
-
-  const chartData = [
-    { name: 'Apple (AAPL)', risk: 22.2, defaultProb: 2.22, color: '#38bdf8' },
-    { name: 'Tesla (TSLA)', risk: 15.4, defaultProb: 1.07, color: '#10b981' },
-    { name: 'Nvidia (NVDA)', risk: 8.4, defaultProb: 0.32, color: '#a855f7' },
-    { name: 'AuraTech (ATCH)', risk: 45.5, defaultProb: 9.32, color: '#f43f5e' },
-  ];
+  const chartColors = ['#38bdf8', '#10b981', '#a855f7', '#f43f5e', '#f59e0b'];
+  const chartData = recent_risk_assessments.map((r, i) => ({
+    name: `${r.company_name} (${r.ticker})`,
+    risk: r.overall_risk_score,
+    defaultProb: r.default_prob,
+    color: chartColors[i % chartColors.length],
+  }));
 
   const presetQueries = [
     "What are Apple's major supply chain and geopolitical risk factors in FY2025?",
@@ -67,7 +59,7 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
               Financial Intelligence & Document Analysis Platform
             </h1>
             <p className="text-slate-400 text-sm mt-2 max-w-2xl leading-relaxed">
-              Automated document ingestion for annual reports, 10-Ks, financial statements, and news. Powered by Llama 3 Retrieval-Augmented Generation (RAG) and XGBoost risk & fraud classification.
+              Automated document ingestion for annual reports, 10-Ks, financial statements, and news. Answers come from a Groq-hosted LLM grounded in your documents via embedding search (RAG). The risk and fraud labs are demo models.
             </p>
           </div>
 
@@ -90,27 +82,24 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
         </div>
       </div>
 
-      {/* Stock Ticker Cards */}
+      {/* Latest Risk Assessments (from the demo risk model) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {stockTickers.map((t) => (
-          <div key={t.ticker} className="glass-card rounded-xl p-4 border border-slate-800/80">
+        {recent_risk_assessments.map((r) => (
+          <div key={r.id} className="glass-card rounded-xl p-4 border border-slate-800/80">
             <div className="flex items-center justify-between">
               <div>
-                <span className="font-bold text-white text-base">{t.ticker}</span>
-                <p className="text-xs text-slate-400">{t.name}</p>
+                <span className="font-bold text-white text-base">{r.ticker}</span>
+                <p className="text-xs text-slate-400">{r.company_name}</p>
               </div>
               <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                t.ticker === 'ATCH' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-slate-800 text-cyan-400'
+                r.overall_risk_score >= 60 ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' : 'bg-slate-800 text-cyan-400'
               }`}>
-                {t.rating}
+                {r.credit_rating}
               </span>
             </div>
             <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-lg font-extrabold text-slate-100">{t.price}</span>
-              <span className={`flex items-center text-xs font-semibold ${t.positive ? 'text-emerald-400' : 'text-rose-400'}`}>
-                {t.positive ? <ArrowUpRight className="w-3.5 h-3.5 mr-0.5" /> : <ArrowDownRight className="w-3.5 h-3.5 mr-0.5" />}
-                {t.change}
-              </span>
+              <span className="text-lg font-extrabold text-slate-100">{r.overall_risk_score}/100</span>
+              <span className="text-xs text-slate-400">demo risk score</span>
             </div>
           </div>
         ))}
@@ -139,7 +128,7 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
             </div>
           </div>
           <p className="text-2xl font-extrabold text-white mt-2">{stats.indexed_chunks}</p>
-          <p className="text-[11px] text-indigo-300 mt-1">FAISS Semantic Vectors</p>
+          <p className="text-[11px] text-indigo-300 mt-1">Embedded in FAISS</p>
         </div>
 
         <div className="glass-panel rounded-xl p-5 border border-slate-800">
@@ -161,7 +150,7 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
             </div>
           </div>
           <p className="text-2xl font-extrabold text-rose-400 mt-2">{stats.active_fraud_alerts}</p>
-          <p className="text-[11px] text-rose-300 mt-1">XGBoost & Beneish M-Score</p>
+          <p className="text-[11px] text-rose-300 mt-1">High / Critical (Beneish M-Score)</p>
         </div>
       </div>
 
@@ -174,7 +163,7 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
             <div>
               <h2 className="text-base font-bold text-white flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-cyan-400" />
-                <span>XGBoost Corporate Financial Risk Scores</span>
+                <span>Latest Risk Scores (demo XGBoost model)</span>
               </h2>
               <p className="text-xs text-slate-400">Lower overall score indicates superior balance sheet health</p>
             </div>
@@ -192,7 +181,7 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
               <BarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
                 <XAxis dataKey="name" stroke="#64748b" tick={{ fontSize: 12 }} />
-                <YAxis stroke="#64748b" domain={[0, 60]} tick={{ fontSize: 12 }} />
+                <YAxis stroke="#64748b" domain={[0, 100]} tick={{ fontSize: 12 }} />
                 <Tooltip 
                   contentStyle={{ backgroundColor: '#0f172a', borderColor: '#334155', color: '#f8fafc', borderRadius: '8px' }} 
                   formatter={(val, name) => [name === 'risk' ? `${val}/100 Risk Score` : `${val}% Default Prob`, name === 'risk' ? 'Risk Score' : 'Default Probability']}
@@ -234,8 +223,8 @@ export default function DashboardOverview({ overviewData, setActiveTab, onSelect
           </div>
 
           <div className="mt-4 pt-4 border-t border-slate-800/80 flex items-center justify-between text-xs text-slate-400">
-            <span>Model: Llama 3 70B (RAG)</span>
-            <span className="text-cyan-400 font-mono">Avg Latency: ~180ms</span>
+            <span>LLM: {stats.llm_model || 'not configured (retrieval only)'}</span>
+            <span className="text-cyan-400 font-mono">Embeddings: {stats.embedding_model}</span>
           </div>
         </div>
 

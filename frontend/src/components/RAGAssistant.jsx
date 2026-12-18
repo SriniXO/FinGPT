@@ -107,7 +107,7 @@ export default function RAGAssistant({ initialQuery, onSelectCitation }) {
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <span>FinGPT RAG Conversational Engine</span>
             </h2>
-            <p className="text-xs text-slate-400">Llama 3 70B + FAISS Semantic Vector Retrieval with Citation Audit Trails</p>
+            <p className="text-xs text-slate-400">Embedding search (FAISS) + Groq-hosted LLM, with source citations</p>
           </div>
         </div>
 
@@ -196,8 +196,8 @@ export default function RAGAssistant({ initialQuery, onSelectCitation }) {
                         <CheckCircle2 className="w-3.5 h-3.5" /> Source Citations ({msg.citations.length})
                       </span>
                       {msg.latency && (
-                        <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-slate-500" /> {msg.latency} ms
+                        <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1 normal-case">
+                          <Clock className="w-3 h-3 text-slate-500" /> {msg.latency} ms{msg.model ? ` · ${msg.model}` : ''}
                         </span>
                       )}
                     </div>
@@ -214,7 +214,7 @@ export default function RAGAssistant({ initialQuery, onSelectCitation }) {
                               {cit.id} {cit.ticker} — {cit.category}
                             </span>
                             <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
-                              {cit.confidence}% match
+                              {cit.confidence}% similarity
                             </span>
                           </div>
                           <p className="text-[11px] text-slate-300 font-medium mt-1 truncate">
@@ -247,7 +247,7 @@ export default function RAGAssistant({ initialQuery, onSelectCitation }) {
           {loading && (
             <div className="flex items-center space-x-3 text-cyan-400 text-sm font-mono p-4 bg-slate-900/50 rounded-2xl border border-slate-800 w-fit">
               <BrainCircuit className="w-5 h-5 animate-spin text-cyan-400" />
-              <span>FinGPT executing vector retrieval & Llama 3 financial synthesis...</span>
+              <span>Retrieving passages and generating an answer...</span>
             </div>
           )}
 

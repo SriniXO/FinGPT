@@ -77,11 +77,11 @@ export default function App() {
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>FinGPT Financial Intelligence Document Analysis Platform &copy; 2026</span>
           <div className="flex items-center space-x-4 font-mono text-[11px]">
-            <span>Llama 3 70B</span>
+            <span>Groq LLM</span>
             <span>•</span>
             <span>FAISS Vector Index</span>
             <span>•</span>
-            <span>XGBoost ML Engine</span>
+            <span>XGBoost demo models</span>
           </div>
         </div>
       </footer>

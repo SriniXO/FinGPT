@@ -79,10 +79,10 @@ export default function RiskPredictorLab() {
         <div>
           <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-semibold mb-2">
             <TrendingUp className="w-3.5 h-3.5" />
-            <span>XGBoost Machine Learning Classifier</span>
+            <span>XGBoost Regressor · Demo (synthetic training data)</span>
           </div>
           <h2 className="text-xl font-bold text-white">Financial Credit & Default Risk Simulator</h2>
-          <p className="text-xs text-slate-400 mt-1">Predict overall risk score, credit rating equivalent, and default probability using gradient boosted trees.</p>
+          <p className="text-xs text-slate-400 mt-1">Predict overall risk score, credit rating equivalent, and default probability using gradient boosted trees trained on synthetic data. Illustrative only, not a credit rating.</p>
         </div>
 
         {/* Preset Selectors */}
@@ -249,7 +249,7 @@ export default function RiskPredictorLab() {
                 <div className="text-4xl font-extrabold text-cyan-400 mt-2 font-mono">
                   {riskResult.credit_rating_equivalent}
                 </div>
-                <span className="text-[11px] text-slate-500 mt-1 block">Investment Grade Index</span>
+                <span className="text-[11px] text-slate-500 mt-1 block">Illustrative mapping of score</span>
               </div>
 
               <div className="glass-panel rounded-2xl p-5 border border-slate-800 text-center">
@@ -257,7 +257,7 @@ export default function RiskPredictorLab() {
                 <div className="text-4xl font-extrabold text-indigo-400 mt-2 font-mono">
                   {riskResult.default_probability}%
                 </div>
-                <span className="text-[11px] text-slate-500 mt-1 block">1-Year Horizon</span>
+                <span className="text-[11px] text-slate-500 mt-1 block">Illustrative, not calibrated</span>
               </div>
             </div>
 
@@ -279,7 +279,8 @@ export default function RiskPredictorLab() {
 
             {/* Feature Importance Chart */}
             <div className="glass-panel rounded-2xl p-6 border border-slate-800">
-              <h4 className="text-sm font-bold text-white mb-4">Risk Contribution Feature Breakdown</h4>
+              <h4 className="text-sm font-bold text-white mb-1">Feature Contributions (SHAP)</h4>
+              <p className="text-[11px] text-slate-400 mb-4">Risk-score points each input adds (+) or removes (−) for this prediction, from the model itself.</p>
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={featImportanceData} layout="vertical" margin={{ top: 0, right: 20, left: 40, bottom: 0 }}>

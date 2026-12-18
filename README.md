@@ -1,60 +1,65 @@
-# FinGPT — Financial Intelligence Document Analysis Platform
+# FinGPT — Financial Document Q&A and Analysis
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python)](https.python.org)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
-[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react)](https://reactjs.org/)
-[![XGBoost](https://img.shields.io/badge/XGBoost-Enabled-orange?logo=xgboost)](https://xgboost.readthedocs.io/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python)](https://www.python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-009688?logo=fastapi)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev/)
 
-**FinGPT** is an enterprise AI-powered Financial Intelligence Platform designed for financial document ingestion, Retrieval-Augmented Generation (RAG) with Llama 3, corporate financial risk classification, and forensic accounting fraud detection.
-
----
-
-## 🌟 Key Features
-
-### 1. 🤖 RAG Conversational Financial Assistant
-- **FAISS Semantic Search**: Queries indexed 10-K, 10-Q, Annual Reports, Earnings Transcripts, and Market News.
-- **Citation Audit Trails**: Every answer generates clickable source citations displaying exact document title, ticker, section, page number, and confidence score.
-- **Interactive Snippet Drill-Down**: Inspect raw indexed text chunks directly in a modal drawer.
-
-### 2. 📂 Document Ingestion Pipeline
-- **Automated Section Parsing**: Segments financial filings into logical section units (Risk Factors, MD&A, Consolidated Financial Statements).
-- **Multi-Format Ingestion**: Supports `.pdf`, `.txt`, and `.csv` files.
-- **FAISS Vector Store**: Instant embedding generation and chunk vector indexing.
-
-### 3. 📈 XGBoost Financial Risk Prediction Lab
-- **Credit Rating Equivalent**: Predicts overall company risk score (`0-100`), credit rating grade (`AAA` to `CCC`), and 1-year default probability %.
-- **Feature Importance**: Visualizes risk factors (Debt-to-Equity, Interest Coverage, Current Ratio, Operating Margins).
-
-### 4. 🔍 Forensic Accounting Fraud & Anomaly Detector
-- **Beneish M-Score Calculation**: Calculates 8 financial statement manipulation indexes (`DSRI`, `GMI`, `AQI`, `SGI`, `DEPI`, `SGAI`, `TATA`, `LVGI`).
-- **Isolation Forest Anomaly Detection**: Identifies aggressive revenue recognition, margin distortions, and un-hedged accrual growth.
-- **Audit Red Flag Alerts**: Generates automatic warnings for earnings manipulation risks.
+FinGPT lets you upload financial documents (10-Ks, earnings transcripts, statements, CSV data) and ask questions about them. Answers come from an LLM grounded in the retrieved passages, with numbered citations back to the source. It also includes two demo labs: a credit-risk scorer and a Beneish M-Score fraud screen.
 
 ---
 
-## 🚀 Tech Stack
+## Features
 
-- **Backend**: Python 3.10+, FastAPI, SQLAlchemy, SQLite, PyPDF, Pandas, NumPy
-- **Machine Learning & RAG**: XGBoost, Scikit-learn, IsolationForest, FAISS Vector Search, Llama 3 Prompt Architecture
-- **Frontend**: React, Vite, Recharts, Lucide Icons, Tailwind Glassmorphic CSS Design System
+### 1. RAG assistant
+- **Embedding search**: chunks are embedded with [fastembed](https://github.com/qdrant/fastembed) (`BAAI/bge-small-en-v1.5` by default) and searched with a FAISS inner-product index (cosine similarity).
+- **Grounded answers**: the top passages are sent to a Groq-hosted LLM (`openai/gpt-oss-120b` by default), which is told to answer only from them and cite `[n]`.
+- **Citations**: each answer lists its sources (document, ticker, section, page). The percentage shown is the real cosine similarity between the question and the passage.
+- **No key, no LLM**: without `GROQ_API_KEY` the assistant still works, but it returns the retrieved passages instead of a written answer.
+
+### 2. Document ingestion
+- `.pdf` (text-based; scanned PDFs need OCR first), `.txt` and `.csv`.
+- Text is split at filing headings (Item 1A Risk Factors, Item 7 MD&A, Item 8 Financial Statements, …) and at about 800 characters. CSVs are split into groups of 20 rows.
+- Embeddings are stored in SQLite, so restarting the server does not re-embed everything.
+
+### 3. Risk lab (demo)
+- An XGBoost regressor maps six ratios (debt/equity, current ratio, quick ratio, interest coverage, operating margin, asset turnover) to a 0–100 risk score.
+- **It is trained at startup on synthetic data** labelled by a hand-written formula, so it shows the workflow, not real credit risk. The letter rating and default probability are illustrative mappings of the score.
+- The feature chart shows per-prediction SHAP contributions from the model.
+
+### 4. Fraud lab
+- **Beneish M-Score** from the eight indexes (DSRI, GMI, AQI, SGI, DEPI, SGAI, TATA, LVGI), with the manipulation probability from Beneish's probit model. Above −1.78 is flagged as a likely manipulator.
+- An IsolationForest (trained at startup on synthetic index data) flags unusual combinations of indexes.
 
 ---
 
-## ⚡ Quick Start
+## Tech stack
 
-### 1. Clone & Set Up Backend
+- **Backend**: Python 3.10+, FastAPI, SQLAlchemy + SQLite, pypdf, pandas
+- **Retrieval and LLM**: fastembed (ONNX), FAISS, Groq API
+- **ML**: XGBoost, scikit-learn, SciPy
+- **Frontend**: React 19, Vite, Tailwind CSS v4, Recharts, Lucide icons
+
+---
+
+## Quick start
+
+### 1. Backend
 
 ```bash
 cd backend
-python -m pip install -r requirements.txt
-python seed_data.py
-python -m uvicorn main:app --host 0.0.0.0 --port 8000
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env        # then put your Groq key in .env
+python -m uvicorn main:app --port 8000
 ```
 
-FastAPI server runs at `http://localhost:8000` (Swagger UI at `http://localhost:8000/docs`).
+On first start the server creates `fingpt.db`, loads the sample documents, downloads the embedding model (about 70 MB) and builds the index. API docs: `http://localhost:8000/docs`.
 
-### 2. Set Up Frontend
+Get a free Groq key at <https://console.groq.com/keys>. Groq retires models from time to time; if answers fail, pick a current model from <https://console.groq.com/docs/models> and set `GROQ_MODEL` in `.env`.
+
+### 2. Frontend
 
 ```bash
 cd frontend
@@ -62,19 +67,28 @@ npm install
 npm run dev
 ```
 
-React dashboard runs at `http://localhost:5173`.
+Open `http://localhost:5173`. The Vite dev server forwards `/api` to the backend on port 8000.
+
+### Configuration (`backend/.env`)
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GROQ_API_KEY` | — | Enables LLM answers |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq model ID |
+| `EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | fastembed model. Changing it requires deleting `fingpt.db` so chunks are re-embedded |
+| `FASTEMBED_CACHE_PATH` | system temp | Where the embedding model is downloaded |
+| `CORS_ORIGINS` | — | Comma-separated origins, only needed if the frontend is not served through the Vite proxy |
 
 ---
 
-## 📸 Screenshots & UI
+## Limitations
 
-- **Executive Dashboard**: Real-time stock tickers, document repository, risk charts.
-- **RAG Assistant**: Llama 3 conversational QA with 99% confidence source citations.
-- **Risk Lab**: Dynamic XGBoost financial slider controls and feature breakdown.
-- **Fraud Detector**: Beneish M-Score forensic audit heatmap.
+- The sample documents (including "AuraTech Solutions") are illustrative text written for the demo, not real filings.
+- The risk model and the IsolationForest use synthetic training data. Do not use their outputs for real credit or audit decisions.
+- There is no authentication; run it locally.
 
 ---
 
-## 📄 License
+## License
 
-MIT License. See [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).

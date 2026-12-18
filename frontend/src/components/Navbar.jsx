@@ -67,7 +67,7 @@ export default function Navbar({ activeTab, setActiveTab, backendStatus }) {
             <div className="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-xs">
               <span className={`w-2 h-2 rounded-full ${backendStatus ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`}></span>
               <span className="text-slate-300 font-mono hidden sm:inline">
-                {backendStatus ? 'Llama 3 & XGBoost Active' : 'Connecting...'}
+                {backendStatus ? 'Backend Online' : 'Connecting...'}
               </span>
             </div>
           </div>

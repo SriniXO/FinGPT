@@ -168,13 +168,13 @@ export default function FraudDetectionLab() {
             {/* Top Score Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="glass-panel rounded-2xl p-5 border border-slate-800 text-center">
-                <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">Fraud Probability</span>
+                <span className="text-xs font-medium text-slate-400 uppercase tracking-wider">Manipulation Probability</span>
                 <div className={`text-4xl font-extrabold mt-2 ${
-                  fraudResult.fraud_probability > 0.5 ? 'text-rose-400' : 'text-emerald-400'
+                  fraudResult.is_manipulator_suspect ? 'text-rose-400' : 'text-emerald-400'
                 }`}>
                   {(fraudResult.fraud_probability * 100).toFixed(1)}%
                 </div>
-                <span className="text-[11px] text-slate-500 mt-1 block">XGBoost & IsolationForest</span>
+                <span className="text-[11px] text-slate-500 mt-1 block">Beneish probit of M-Score{fraudResult.is_anomaly ? ' · IsolationForest: unusual' : ''}</span>
               </div>
 
               <div className="glass-panel rounded-2xl p-5 border border-slate-800 text-center">
@@ -193,6 +193,7 @@ export default function FraudDetectionLab() {
                   <span className={`inline-block px-3 py-1 rounded-xl text-sm font-bold uppercase tracking-wider ${
                     fraudResult.risk_level === 'Critical' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/40' :
                     fraudResult.risk_level === 'High' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/40' :
+                    fraudResult.risk_level === 'Medium' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/40' :
                     'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
                   }`}>
                     {fraudResult.risk_level}

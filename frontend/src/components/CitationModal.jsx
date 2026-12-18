@@ -23,7 +23,7 @@ export default function CitationModal({ citation, onClose }) {
               Citation {citation.id}
             </span>
             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-xs font-mono">
-              {citation.confidence}% Match Score
+              {citation.confidence}% cosine similarity
             </span>
           </div>
           <h3 className="text-lg font-bold text-white mt-2 flex items-center gap-2">

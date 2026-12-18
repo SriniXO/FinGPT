@@ -1,35 +1,61 @@
 import os
-import shutil
-from typing import List, Optional
-from fastapi import FastAPI, Depends, UploadFile, File, Form, HTTPException, Query
+import re
+import uuid
+from contextlib import asynccontextmanager
+from typing import Optional
+
+from dotenv import load_dotenv
+
+# Load backend/.env before importing modules that read settings at import time.
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
+
+from fastapi import FastAPI, Depends, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from database import init_db, get_db, DocumentDB, DocumentChunkDB, RiskAssessmentDB, FraudAlertDB, ChatQueryDB
+import llm
+from database import BACKEND_DIR, SessionLocal, init_db, get_db, DocumentDB, DocumentChunkDB, RiskAssessmentDB, FraudAlertDB, ChatQueryDB
 from seed_data import seed_database
 from rag_engine import rag_engine
 from ml_models import risk_predictor, fraud_detector
 from ingestion import ingestion_pipeline
+from vector_store import vector_store, EMBEDDING_MODEL
+
+UPLOAD_DIR = os.path.join(BACKEND_DIR, "uploaded_docs")
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+ALLOWED_EXTENSIONS = {".pdf", ".txt", ".csv"}
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    seed_database()
+    db = SessionLocal()
+    try:
+        vector_store.rebuild(db)
+    finally:
+        db.close()
+    yield
+
 
 app = FastAPI(
     title="FinGPT - Financial Intelligence Document Analysis Platform API",
-    version="1.0.0",
-    description="AI-powered financial assistant using LLMs, RAG, FAISS semantic search, XGBoost risk prediction, and fraud detection."
+    version="1.1.0",
+    description="Financial document Q&A with embedding search (FAISS) and a Groq-hosted LLM, plus demo risk and fraud models.",
+    lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-@app.on_event("startup")
-def startup_event():
-    init_db()
-    seed_database()
+# The Vite dev server proxies /api, so browsers need no CORS in development.
+# Set CORS_ORIGINS (comma-separated) when the frontend is served from another origin.
+_cors_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
 
 # Request Schemas
 class RAGQueryRequest(BaseModel):
@@ -61,7 +87,15 @@ class FraudDetectionRequest(BaseModel):
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "online", "platform": "FinGPT Financial Intelligence Engine", "version": "1.0.0"}
+    return {
+        "status": "online",
+        "platform": "FinGPT Financial Intelligence Engine",
+        "version": "1.1.0",
+        "llm_configured": llm.is_configured(),
+        "llm_model": llm.model_name() if llm.is_configured() else None,
+        "embedding_model": EMBEDDING_MODEL,
+        "indexed_vectors": vector_store.size,
+    }
 
 @app.get("/api/overview")
 def get_overview_stats(db: Session = Depends(get_db)):
@@ -77,10 +111,11 @@ def get_overview_stats(db: Session = Depends(get_db)):
         "stats": {
             "total_documents": doc_count,
             "indexed_chunks": chunk_count,
-            "rag_queries_processed": query_count + 18, # baseline demo queries
+            "rag_queries_processed": query_count,
             "active_fraud_alerts": alert_count,
-            "supported_llms": ["Llama 3 70B", "FinGPT-Specialized", "FAISS RAG"],
-            "ml_models": ["XGBoost Risk Classifier", "IsolationForest Fraud Detector"]
+            "llm_model": llm.model_name() if llm.is_configured() else None,
+            "embedding_model": EMBEDDING_MODEL,
+            "ml_models": ["XGBoost risk regressor (synthetic training data)", "Beneish M-Score + IsolationForest"]
         },
         "recent_documents": [
             {
@@ -167,42 +202,45 @@ async def upload_document(
     file: UploadFile = File(...),
     title: str = Form(...),
     category: str = Form("10-K"),
-    ticker: str = Form("AAPL"),
-    period: str = Form("FY2025"),
+    ticker: Optional[str] = Form(None),
+    period: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
-    upload_dir = "./uploaded_docs"
-    os.makedirs(upload_dir, exist_ok=True)
-    file_path = os.path.join(upload_dir, file.filename)
-    
-    with open(file_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+    # Never use the client's filename as a path: keep only a safe base name.
+    original_name = os.path.basename((file.filename or "").replace("\\", "/"))
+    ext = os.path.splitext(original_name)[1].lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(status_code=400, detail=f"Unsupported file type '{ext or 'none'}'. Allowed: .pdf, .txt, .csv")
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", original_name) or f"upload{ext}"
 
-    filename_lower = file.filename.lower()
-    if filename_lower.endswith(".pdf"):
-        doc = ingestion_pipeline.ingest_pdf_file(
-            db=db,
-            file_path=file_path,
-            title=title,
-            category=category,
-            ticker=ticker,
-            period=period
-        )
-    else:
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
-            content = f.read()
-        doc = ingestion_pipeline.ingest_raw_text(
-            db=db,
-            title=title,
-            filename=file.filename,
-            content=content,
-            category=category,
-            ticker=ticker,
-            period=period
-        )
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="File is larger than 25 MB")
+    if not data:
+        raise HTTPException(status_code=400, detail="File is empty")
+
+    os.makedirs(UPLOAD_DIR, exist_ok=True)
+    file_path = os.path.join(UPLOAD_DIR, f"{uuid.uuid4().hex[:8]}_{safe_name}")
+    with open(file_path, "wb") as buffer:
+        buffer.write(data)
+
+    ticker = (ticker or "").strip().upper() or None
+    period = (period or "").strip() or None
+    try:
+        if ext == ".pdf":
+            doc = ingestion_pipeline.ingest_pdf_file(db=db, file_path=file_path, title=title, category=category, ticker=ticker, period=period)
+        elif ext == ".csv":
+            doc = ingestion_pipeline.ingest_csv_file(db=db, file_path=file_path, title=title, category=category, ticker=ticker, period=period)
+        else:
+            content = data.decode("utf-8", errors="ignore")
+            doc = ingestion_pipeline.ingest_raw_text(db=db, title=title, filename=safe_name, content=content, category=category, ticker=ticker, period=period)
+    except Exception as exc:
+        db.rollback()
+        os.remove(file_path)
+        raise HTTPException(status_code=422, detail=f"Could not ingest file: {exc}")
 
     return {
-        "message": "Document ingested and semantically chunked successfully",
+        "message": "Document ingested, chunked and embedded",
         "document_id": doc.id,
         "title": doc.title,
         "chunks_indexed": doc.chunk_count
@@ -328,4 +366,4 @@ def get_fraud_alerts(db: Session = Depends(get_db)):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)
